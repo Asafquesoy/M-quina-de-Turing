@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Máquina de Turing Visual</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg0: #08081a;
+      --bg1: #0f0f22;
+      --bg2: #161630;
+      --bg3: #1e1e40;
+      --border: #2a2a55;
+      --cyan: #00d4ff;
+      --blue: #4f8ef7;
+      --purple: #a55eea;
+      --green: #00ff88;
+      --red: #ff4757;
+      --yellow: #ffd32a;
+      --orange: #ff9f43;
+      --text: #dde0ff;
+      --muted: #6666aa;
+    }
+
+    body {
+      background: var(--bg0);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 15% 60%, rgba(79,142,247,.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 35% at 85% 25%, rgba(0,212,255,.06) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 50% at 50% 90%, rgba(165,94,234,.05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page { max-width: 1140px; margin: 0 auto; padding: 20px 16px 48px; position: relative; z-index: 1; }
+
+    /* ── Header ── */
+    header { text-align: center; padding: 32px 0 20px; }
+
+    header h1 {
+      font-size: clamp(1.8rem, 4vw, 2.8rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(120deg, var(--cyan) 0%, var(--blue) 40%, var(--purple) 80%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    header p { color: var(--muted); font-size: .9rem; margin-top: 6px; letter-spacing: .5px; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-title {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.8px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 560px) { .status-bar { grid-template-columns: 1fr 1fr; } }
+
+    .stat {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: border-color .3s;
+    }
+
+    .stat-label { font-size: .66rem; text-transform: uppercase; letter-spacing: 1.3px; color: var(--muted); }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      transition: color .3s;
+    }
+
+    .stat-value.s-run    { color: var(--cyan); }
+    .stat-value.s-ok     { color: var(--green); }
+    .stat-value.s-fail   { color: var(--red); }
+    .stat-value.s-idle   { color: var(--muted); }
+    .stat-value.s-sym    { color: var(--yellow); }
+    .stat-value.s-steps  { color: var(--purple); }
+
+    /* ── Tape section ── */
+    .tape-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 16px 18px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+
+    .tape-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent 5%, var(--cyan) 30%, var(--blue) 50%, var(--purple) 70%, transparent 95%);
+      border-radius: 2px 2px 0 0;
+    }
+
+    .head-tip {
+      text-align: center;
+      font-size: 1.4rem;
+      color: var(--yellow);
+      filter: drop-shadow(0 0 10px var(--yellow));
+      animation: bounce-head 1.4s ease-in-out infinite;
+      margin-bottom: 4px;
+      line-height: 1;
+    }
+
+    @keyframes bounce-head {
+      0%,100% { transform: translateY(0); }
+      50%      { transform: translateY(-5px); }
+    }
+
+    /* Tape viewport: clips to visible cells */
+    .tape-viewport {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      min-height: 80px;
+    }
+
+    /* Fade edges */
+    .tape-viewport::before,
+    .tape-viewport::after {
+      content: '';
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 60px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .tape-viewport::before { left: 0; background: linear-gradient(90deg, var(--bg2), transparent); }
+    .tape-viewport::after  { right: 0; background: linear-gradient(-90deg, var(--bg2), transparent); }
+
+    .tape-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform .28s cubic-bezier(.4,0,.2,1);
+    }
+
+    .cell {
+      width: 54px;
+      height: 64px;
+      flex-shrink: 0;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      font-family: 'Courier New', monospace;
+      background: var(--bg1);
+      transition: border-color .2s, box-shadow .2s, background .2s, color .2s, opacity .2s;
+      position: relative;
+      user-select: none;
+    }
+
+    .cell-idx {
+      font-size: .52rem;
+      font-family: monospace;
+      position: absolute;
+      bottom: 4px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .cell.head {
+      border-color: var(--yellow);
+      background: rgba(255,211,42,.1);
+      color: var(--yellow);
+      box-shadow:
+        0 0 24px rgba(255,211,42,.35),
+        0 0 8px rgba(255,211,42,.2),
+        inset 0 0 16px rgba(255,211,42,.07);
+      transform: scaleY(1.08);
+      z-index: 1;
+    }
+
+    .cell.blank { color: var(--muted); opacity: .45; }
+
+    .cell.flash {
+      animation: write-flash .5s ease forwards;
+    }
+
+    @keyframes write-flash {
+      0%   { border-color: var(--cyan); background: rgba(0,212,255,.25); color: var(--cyan);
+             box-shadow: 0 0 20px rgba(0,212,255,.4); }
+      100% { }
+    }
+
+    .tape-text {
+      margin-top: 10px;
+      font-family: 'Courier New', monospace;
+      font-size: .78rem;
+      color: var(--muted);
+      text-align: center;
+      white-space: pre;
+      overflow-x: auto;
+      padding: 0 8px;
+    }
+
+    .tape-text .ht { color: var(--yellow); font-weight: bold; }
+
+    .head-label {
+      text-align: center;
+      font-size: .65rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 20px;
+      margin: 14px 0;
+    }
+
+    .btn {
+      padding: 10px 22px;
+      border-radius: 10px;
+      border: none;
+      font-size: .88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, opacity .15s;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) { transform: translateY(-2px); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--blue), var(--cyan));
+      color: #000;
+      box-shadow: 0 4px 16px rgba(79,142,247,.3);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #00b35a, var(--green));
+      color: #000;
+      box-shadow: 0 4px 14px rgba(0,255,136,.2);
+    }
+
+    .btn-neutral {
+      background: var(--bg3);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-neutral:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #cc1133, var(--red));
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(255,71,87,.25);
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 120px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--border);
+      outline: none;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(0,212,255,.6);
+    }
+
+    /* ── Two-column main grid ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 720px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .right-col { display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── Form elements ── */
+    .field { margin-bottom: 11px; }
+    .field label { display: block; font-size: .73rem; color: var(--muted); margin-bottom: 5px; letter-spacing: .5px; }
+
+    .field input,
+    .field textarea,
+    .field select {
+      width: 100%;
+      background: var(--bg1);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 12px;
+      font-family: 'Courier New', monospace;
+      font-size: .84rem;
+      outline: none;
+      transition: border-color .2s;
+      resize: vertical;
+    }
+
+    .field input:focus,
+    .field textarea:focus,
+    .field select:focus { border-color: var(--blue); }
+
+    .field textarea { min-height: 160px; line-height: 1.6; }
+
+    .field select option { background: var(--bg1); }
+
+    .syntax-hint {
+      background: rgba(79,142,247,.07);
+      border: 1px solid rgba(79,142,247,.18);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-family: 'Courier New', monospace;
+      font-size: .73rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+      white-space: pre;
+      line-height: 1.7;
+    }
+
+    /* ── Log ── */
+    .log-box {
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: 'Courier New', monospace;
+      font-size: .8rem;
+      line-height: 1.5;
+    }
+
+    .log-box::-webkit-scrollbar { width: 4px; }
+    .log-box::-webkit-scrollbar-track { background: var(--bg1); }
+    .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .log-entry {
+      padding: 4px 10px;
+      border-radius: 5px;
+      border-left: 3px solid transparent;
+      margin-bottom: 2px;
+    }
+
+    .log-entry.t { border-color: var(--blue); }
+    .log-entry.ok { border-color: var(--green); color: var(--green); font-weight: 600; }
+    .log-entry.fail { border-color: var(--red); color: var(--red); font-weight: 600; }
+    .log-entry.info { border-color: var(--yellow); color: var(--yellow); }
+
+    /* ── Transitions table ── */
+    .trans-scroll { overflow-x: auto; max-height: 200px; overflow-y: auto; }
+
+    .trans-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+    .trans-scroll::-webkit-scrollbar-track { background: var(--bg1); }
+    .trans-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .trans-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Courier New', monospace;
+      font-size: .8rem;
+    }
+
+    .trans-table th {
+      background: var(--bg1);
+      padding: 6px 10px;
+      text-align: left;
+      font-size: .68rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+    }
+
+    .trans-table td { padding: 5px 10px; border-bottom: 1px solid rgba(255,255,255,.03); }
+
+    .trans-table tr.active td { color: var(--yellow); background: rgba(255,211,42,.08); }
+
+    .dir-r { color: var(--green); }
+    .dir-l { color: var(--red); }
+    .dir-s { color: var(--yellow); }
+
+    /* ── Result overlay ── */
+    #overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.78);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #overlay.show { display: flex; }
+
+    .result-box {
+      background: var(--bg2);
+      border-radius: 24px;
+      padding: 44px 40px;
+      text-align: center;
+      max-width: 380px;
+      width: 92%;
+      animation: pop-in .4s cubic-bezier(.34,1.56,.64,1);
+    }
+
+    .result-box.ok  { border: 2px solid var(--green); }
+    .result-box.fail { border: 2px solid var(--red); }
+
+    @keyframes pop-in {
+      from { transform: scale(.65); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .result-icon { font-size: 4.5rem; line-height: 1; margin-bottom: 14px; }
+
+    .result-title {
+      font-size: 1.9rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 6px;
+    }
+
+    .result-title.ok   { color: var(--green); }
+    .result-title.fail { color: var(--red); }
+
+    .result-sub { color: var(--muted); font-size: .88rem; margin-bottom: 26px; }
+
+    /* ── Confetti (CSS only) ── */
+    .confetti-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 199;
+      overflow: hidden;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      top: -20px;
+      animation: fall linear forwards;
+    }
+
+    @keyframes fall {
+      to { top: 110vh; transform: rotate(720deg) translateX(80px); }
+    }
+
+    /* ── Scrollbar global ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg1); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- Confetti container -->
+<div class="confetti-container" id="confetti"></div>
+
+<!-- Result overlay -->
+<div id="overlay">
+  <div class="result-box" id="result-box">
+    <div class="result-icon" id="res-icon">🎉</div>
+    <div class="result-title" id="res-title">ACEPTADA</div>
+    <div class="result-sub" id="res-sub">La cadena fue aceptada en 0 pasos</div>
+    <button class="btn btn-neutral" onclick="closeOverlay()" style="width:100%;justify-content:center">Cerrar</button>
+  </div>
+</div>
+
+<div class="page">
+
+  <header>
+    <h1>⚙ Máquina de Turing Visual</h1>
+    <p>Simulador interactivo con visualización animada paso a paso</p>
+  </header>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="stat">
+      <span class="stat-label">Estado actual</span>
+      <span class="stat-value s-idle" id="s-state">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Símbolo leído</span>
+      <span class="stat-value s-sym" id="s-sym">—</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Pasos</span>
+      <span class="stat-value s-steps" id="s-steps">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">Máquina</span>
+      <span class="stat-value s-idle" id="s-status">Lista</span>
+    </div>
+  </div>
+
+  <!-- Tape -->
+  <div class="tape-card card">
+    <div class="head-tip" id="head-arrow">▼</div>
+    <div class="tape-viewport">
+      <div class="tape-row" id="tape-row"></div>
+    </div>
+    <div class="tape-text" id="tape-text">— cinta vacía —</div>
+    <div class="head-label">◈ Cabezal de lectura / escritura ◈</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" id="btn-run" onclick="toggleRun()">▶ Ejecutar</button>
+    <button class="btn btn-neutral" id="btn-step" onclick="doStep()">⏭ Paso a Paso</button>
+    <button class="btn btn-danger" onclick="resetMachine()">↺ Reiniciar</button>
+    <div class="speed-group">
+      <span>🐢</span>
+      <input type="range" id="speed" min="1" max="12" value="5" oninput="updateSpeed()">
+      <span>🐇</span>
+      <span id="speed-label" style="min-width:42px;text-align:right">500ms</span>
+    </div>
+  </div>
+
+  <!-- Definition + Log/Transitions -->
+  <div class="main-grid">
+
+    <!-- Left: Definition -->
+    <div class="card">
+      <div class="card-title">⚙ Definición de la Máquina</div>
+
+      <div class="field">
+        <label>Ejemplos predefinidos</label>
+        <select onchange="loadExample(this.value)">
+          <option value="">— Seleccionar ejemplo —</option>
+          <option value="increment">Incrementar número binario (1011 → 1100)</option>
+          <option value="even_zeros">Aceptar si hay número par de 0s</option>
+          <option value="palindrome">Palíndromo sobre {a, b}</option>
+          <option value="unary_double">Duplicar cadena unaria (111 → 111111)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Cinta de entrada</label>
+        <input type="text" id="f-tape" value="1011" placeholder="Ej: 1011  o  abba">
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field">
+          <label>Estado inicial</label>
+          <input type="text" id="f-init" value="q0">
+        </div>
+        <div class="field">
+          <label>Símbolo vacío</label>
+          <input type="text" id="f-blank" value="_" maxlength="2" style="width:70px">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Estados de aceptación (coma-separados)</label>
+        <input type="text" id="f-accept" value="accept" placeholder="accept, qa, qf">
+      </div>
+
+      <div class="field">
+        <label>Estados de rechazo (coma-separados, opcional)</label>
+        <input type="text" id="f-reject" value="reject" placeholder="reject">
+      </div>
+
+      <div class="syntax-hint"># Formato de transiciones:
+estado  símbolo  ->  nuevo_estado  escribe  dirección
+# Dirección: R (derecha)  L (izquierda)  S (quieto)
+# Ejemplo:
+q0  1  ->  q1  X  R</div>
+
+      <div class="field">
+        <label>Transiciones</label>
+        <textarea id="f-trans" spellcheck="false">q0 1 -> q0 1 R
+q0 0 -> q0 0 R
+q0 _ -> q1 _ L
+q1 1 -> q1 0 L
+q1 0 -> accept 1 S
+q1 _ -> accept 1 S</textarea>
+      </div>
+
+      <button class="btn btn-success" style="width:100%;justify-content:center" onclick="loadMachine()">
+        ⚡ Cargar Máquina
+      </button>
+    </div>
+
+    <!-- Right: Log + Transitions table -->
+    <div class="right-col">
+
+      <div class="card" style="flex:1">
+        <div class="card-title">📋 Historial de ejecución</div>
+        <div class="log-box" id="log-box">
+          <div class="log-entry info">Carga una máquina y presiona Ejecutar o Paso a Paso…</div>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1">
+        <div class="card-title">🗂 Tabla de transiciones</div>
+        <div class="trans-scroll">
+          <table class="trans-table">
+            <thead>
+              <tr>
+                <th>Estado</th>
+                <th>Lee</th>
+                <th>→ Estado</th>
+                <th>Escribe</th>
+                <th>Dir</th>
+              </tr>
+            </thead>
+            <tbody id="trans-body">
+              <tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">Sin transiciones</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /main-grid -->
+
+</div><!-- /page -->
+
+<script>
+/* ══════════════════════════════════════════════
+   CORE STATE
+══════════════════════════════════════════════ */
+let tape        = ['_'];
+let headPos     = 0;
+let curState    = '';
+let halted      = false;
+let accepted    = false;
+let stepCount   = 0;
+let transitions = {};     // "state,sym" → {next, write, dir}
+let acceptSet   = new Set();
+let rejectSet   = new Set();
+let initState   = '';
+let blankSym    = '_';
+let initTapeStr = '';
+let lastWrite   = -1;
+
+let running     = false;
+let runTimer    = null;
+let stepDelay   = 500;
+const MAX_STEPS = 15000;
+const VISIBLE   = 15;   // cells shown in viewport
+
+/* ══════════════════════════════════════════════
+   PARSE
+══════════════════════════════════════════════ */
+function parseTransitions(text) {
+  const out = {};
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/^(\S+)\s+(\S+)\s*->\s*(\S+)\s+(\S+)\s+([LRSlrs])$/);
+    if (m) {
+      const key = m[1] + ',' + m[2];
+      out[key] = { next: m[3], write: m[4], dir: m[5].toUpperCase() };
+    }
+  }
+  return out;
+}
+
+/* ══════════════════════════════════════════════
+   LOAD / RESET
+══════════════════════════════════════════════ */
+function loadMachine() {
+  transitions = parseTransitions(document.getElementById('f-trans').value);
+  initState   = document.getElementById('f-init').value.trim() || 'q0';
+  blankSym    = document.getElementById('f-blank').value.trim() || '_';
+  acceptSet   = new Set(document.getElementById('f-accept').value.split(',').map(s=>s.trim()).filter(Boolean));
+  rejectSet   = new Set(document.getElementById('f-reject').value.split(',').map(s=>s.trim()).filter(Boolean));
+  initTapeStr = document.getElementById('f-tape').value;
+
+  stopRun();
+  resetMachine();
+  renderTransTable();
+  logClear();
+  addLog(`✓ Máquina cargada · ${Object.keys(transitions).length} transiciones · Estado inicial: ${initState}`, 'info');
+}
+
+function resetMachine() {
+  stopRun();
+  tape     = initTapeStr ? initTapeStr.split('') : [blankSym];
+  headPos  = 0;
+  curState = initState || 'q0';
+  halted   = false;
+  accepted = false;
+  stepCount= 0;
+  lastWrite= -1;
+  closeOverlay();
+  updateStatus();
+  renderTape();
+  document.getElementById('btn-run').textContent = '▶ Ejecutar';
+  document.getElementById('btn-run').className   = 'btn btn-primary';
+}
+
+/* ══════════════════════════════════════════════
+   STEP
+══════════════════════════════════════════════ */
+function doStep() {
+  if (!initState) { loadMachine(); return; }
+  step();
+}
+
+function step() {
+  if (halted) return false;
+
+  if (stepCount >= MAX_STEPS) {
+    halted = true;
+    addLog(`⚠ Límite de ${MAX_STEPS} pasos alcanzado. La máquina puede no terminar.`, 'info');
+    stopRun();
+    updateStatus();
+    return false;
+  }
+
+  // Expand tape
+  while (headPos >= tape.length) tape.push(blankSym);
+  while (headPos < 0)            { tape.unshift(blankSym); headPos = 0; if (lastWrite >= 0) lastWrite++; }
+
+  const sym = tape[headPos] || blankSym;
+  const key = curState + ',' + sym;
+  const t   = transitions[key];
+
+  highlightRow(key);
+
+  if (!t) {
+    halted   = true;
+    accepted = false;
+    addLog(`✗ Sin transición para (${curState}, "${sym}") → RECHAZADA`, 'fail');
+    showResult(false);
+    stopRun();
+    updateStatus();
+    return false;
+  }
+
+  addLog(`Paso ${stepCount+1}: (${curState}, "${sym}") → (${t.next}, "${t.write}", ${t.dir})`, 't');
+
+  // Write
+  tape[headPos] = t.write;
+  lastWrite     = headPos;
+
+  // Move head
+  if      (t.dir === 'R') headPos++;
+  else if (t.dir === 'L') headPos--;
+
+  // Expand again after move
+  while (headPos >= tape.length) tape.push(blankSym);
+  while (headPos < 0)            { tape.unshift(blankSym); headPos = 0; if (lastWrite >= 0) lastWrite++; }
+
+  curState  = t.next;
+  stepCount++;
+
+  if (acceptSet.has(curState))      { halted = true; accepted = true; }
+  else if (rejectSet.has(curState)) { halted = true; accepted = false; }
+
+  updateStatus();
+  renderTape();
+
+  if (halted) {
+    addLog(accepted ? '🎉 CADENA ACEPTADA' : '✗ CADENA RECHAZADA', accepted ? 'ok' : 'fail');
+    setTimeout(() => showResult(accepted), 350);
+    stopRun();
+  }
+
+  return true;
+}
+
+/* ══════════════════════════════════════════════
+   RUN / PAUSE
+══════════════════════════════════════════════ */
+function toggleRun() {
+  if (!initState) { loadMachine(); return; }
+  if (halted) { resetMachine(); return; }
+  running ? stopRun() : startRun();
+}
+
+function startRun() {
+  running = true;
+  document.getElementById('btn-run').textContent = '⏸ Pausar';
+  document.getElementById('btn-run').className   = 'btn btn-neutral';
+  runTimer = setInterval(() => { if (!step() || halted) stopRun(); }, stepDelay);
+}
+
+function stopRun() {
+  running = false;
+  if (runTimer) { clearInterval(runTimer); runTimer = null; }
+  if (!halted) {
+    document.getElementById('btn-run').textContent = '▶ Ejecutar';
+    document.getElementById('btn-run').className   = 'btn btn-primary';
+  } else {
+    document.getElementById('btn-run').textContent = '↺ Ejecutar de nuevo';
+    document.getElementById('btn-run').className   = 'btn btn-neutral';
+  }
+}
+
+function updateSpeed() {
+  const v = parseInt(document.getElementById('speed').value);
+  stepDelay = Math.round(1400 / v);
+  document.getElementById('speed-label').textContent = stepDelay + 'ms';
+  if (running) { stopRun(); startRun(); }
+}
+
+/* ══════════════════════════════════════════════
+   RENDER TAPE
+══════════════════════════════════════════════ */
+function renderTape() {
+  const row  = document.getElementById('tape-row');
+  const half = Math.floor(VISIBLE / 2);
+  const from = headPos - half;
+
+  row.innerHTML = '';
+  for (let i = from; i < from + VISIBLE; i++) {
+    const sym  = (i >= 0 && i < tape.length) ? tape[i] : blankSym;
+    const dist = Math.abs(i - headPos);
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.style.opacity = Math.max(.12, 1 - dist * .14);
+
+    if (i === headPos) {
+      cell.classList.add('head');
+    } else if (sym === blankSym) {
+      cell.classList.add('blank');
+    }
+
+    if (i === lastWrite && i !== headPos) {
+      cell.classList.add('flash');
+    }
+
+    const idx = document.createElement('span');
+    idx.className = 'cell-idx';
+    idx.textContent = i;
+
+    cell.textContent = sym;
+    cell.appendChild(idx);
+    row.appendChild(cell);
+  }
+
+  // Text strip below
+  renderTapeText();
+}
+
+function renderTapeText() {
+  const box  = document.getElementById('tape-text');
+  const show = 30;
+  const from = Math.max(0, headPos - show);
+  const to   = Math.min(tape.length - 1, headPos + show);
+
+  let parts = [];
+  for (let i = from; i <= to; i++) {
+    const sym = tape[i] || blankSym;
+    if (i === headPos) parts.push(`[${sym}]`);
+    else               parts.push(` ${sym} `);
+  }
+
+  box.innerHTML = '';
+  const pre = document.createElement('span');
+  pre.style.color = 'var(--muted)';
+
+  // Build with head highlighted
+  for (let i = from; i <= to; i++) {
+    const sym = tape[i] || blankSym;
+    if (i === headPos) {
+      const sp = document.createElement('span');
+      sp.className = 'ht';
+      sp.textContent = `[${sym}]`;
+      box.appendChild(sp);
+    } else {
+      box.appendChild(document.createTextNode(` ${sym} `));
+    }
+  }
+}
+
+/* ══════════════════════════════════════════════
+   STATUS BAR
+══════════════════════════════════════════════ */
+function updateStatus() {
+  const stateEl  = document.getElementById('s-state');
+  const statusEl = document.getElementById('s-status');
+
+  stateEl.textContent  = curState || '—';
+  document.getElementById('s-sym').textContent   = tape[headPos] || blankSym;
+  document.getElementById('s-steps').textContent = stepCount;
+
+  stateEl.className  = 'stat-value ' + (halted ? (accepted ? 's-ok' : 's-fail') : 's-run');
+
+  if (halted && accepted)  { statusEl.textContent = '✓ Aceptada';  statusEl.className = 'stat-value s-ok'; }
+  else if (halted)         { statusEl.textContent = '✗ Rechazada'; statusEl.className = 'stat-value s-fail'; }
+  else if (running)        { statusEl.textContent = '⟳ Corriendo'; statusEl.className = 'stat-value s-run'; }
+  else                     { statusEl.textContent = 'En pausa';    statusEl.className = 'stat-value s-idle'; }
+}
+
+/* ══════════════════════════════════════════════
+   TRANSITION TABLE
+══════════════════════════════════════════════ */
+function renderTransTable() {
+  const tbody = document.getElementById('trans-body');
+  tbody.innerHTML = '';
+
+  const entries = Object.entries(transitions);
+  if (!entries.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:18px">Sin transiciones</td></tr>';
+    return;
+  }
+
+  for (const [key, t] of entries) {
+    const [st, sym] = key.split(',');
+    const tr = document.createElement('tr');
+    tr.id = 'tr_' + key.replace(/[^a-zA-Z0-9]/g, '_');
+    const dirCls = t.dir === 'R' ? 'dir-r' : t.dir === 'L' ? 'dir-l' : 'dir-s';
+    tr.innerHTML = `<td>${st}</td><td>"${sym}"</td><td>${t.next}</td><td>"${t.write}"</td><td class="${dirCls}">${t.dir}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+
+function highlightRow(key) {
+  document.querySelectorAll('#trans-body tr').forEach(r => r.classList.remove('active'));
+  const id  = 'tr_' + key.replace(/[^a-zA-Z0-9]/g, '_');
+  const row = document.getElementById(id);
+  if (row) { row.classList.add('active'); row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+}
+
+/* ══════════════════════════════════════════════
+   LOG
+══════════════════════════════════════════════ */
+function addLog(msg, cls) {
+  const box = document.getElementById('log-box');
+  const el  = document.createElement('div');
+  el.className = 'log-entry ' + (cls || '');
+  el.textContent = msg;
+  box.appendChild(el);
+  box.scrollTop = box.scrollHeight;
+}
+
+function logClear() {
+  document.getElementById('log-box').innerHTML = '';
+}
+
+/* ══════════════════════════════════════════════
+   RESULT OVERLAY + CONFETTI
+══════════════════════════════════════════════ */
+function showResult(ok) {
+  document.getElementById('res-icon').textContent    = ok ? '🎉' : '❌';
+  document.getElementById('res-title').textContent   = ok ? 'ACEPTADA' : 'RECHAZADA';
+  document.getElementById('res-title').className     = 'result-title ' + (ok ? 'ok' : 'fail');
+  document.getElementById('res-sub').textContent     = `La cadena fue ${ok ? 'aceptada' : 'rechazada'} en ${stepCount} paso${stepCount!==1?'s':''}`;
+  document.getElementById('result-box').className    = 'result-box ' + (ok ? 'ok' : 'fail');
+  document.getElementById('overlay').classList.add('show');
+
+  if (ok) spawnConfetti();
+}
+
+function closeOverlay() {
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('confetti').innerHTML = '';
+}
+
+function spawnConfetti() {
+  const box    = document.getElementById('confetti');
+  box.innerHTML = '';
+  const colors = ['#00ff88','#00d4ff','#4f8ef7','#ffd32a','#ff4757','#a55eea','#ff9f43'];
+  for (let i = 0; i < 80; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left:${Math.random()*100}vw;
+      background:${colors[i % colors.length]};
+      border-radius:${Math.random()>.5?'50%':'2px'};
+      width:${6+Math.random()*8}px;
+      height:${6+Math.random()*8}px;
+      animation-duration:${1.5+Math.random()*2.5}s;
+      animation-delay:${Math.random()*.8}s;
+    `;
+    box.appendChild(el);
+  }
+  setTimeout(() => { box.innerHTML = ''; }, 5000);
+}
+
+/* ══════════════════════════════════════════════
+   EXAMPLES
+══════════════════════════════════════════════ */
+const EXAMPLES = {
+  increment: {
+    tape: '1011', init: 'q0', accept: 'accept', reject: 'reject', blank: '_',
+    trans: `# Incrementar número binario (suma 1)
+# Recorre al final, luego aplica carry de derecha a izquierda
+q0 0 -> q0 0 R
+q0 1 -> q0 1 R
+q0 _ -> q1 _ L
+q1 1 -> q1 0 L
+q1 0 -> accept 1 S
+q1 _ -> accept 1 S`
+  },
+  even_zeros: {
+    tape: '0010110', init: 'qE', accept: 'accept', reject: 'reject', blank: '_',
+    trans: `# Acepta si el número de 0s es par (alfabeto {0,1})
+qE 0 -> qO 0 R
+qE 1 -> qE 1 R
+qE _ -> accept _ S
+qO 0 -> qE 0 R
+qO 1 -> qO 1 R
+qO _ -> reject _ S`
+  },
+  palindrome: {
+    tape: 'abba', init: 'q0', accept: 'accept', reject: 'reject', blank: '_',
+    trans: `# Reconoce palíndromos sobre {a, b}
+# Marca el primero, busca el último, compara
+q0 a -> q1 X R
+q0 b -> q2 X R
+q0 X -> q0 X R
+q0 _ -> accept _ S
+q1 a -> q1 a R
+q1 b -> q1 b R
+q1 X -> q1 X R
+q1 _ -> q3 _ L
+q2 a -> q2 a R
+q2 b -> q2 b R
+q2 X -> q2 X R
+q2 _ -> q4 _ L
+q3 a -> q5 X L
+q3 b -> reject b S
+q3 X -> q3 X L
+q3 _ -> accept _ S
+q4 b -> q5 X L
+q4 a -> reject a S
+q4 X -> q4 X L
+q4 _ -> accept _ S
+q5 a -> q5 a L
+q5 b -> q5 b L
+q5 X -> q5 X L
+q5 _ -> q0 _ R`
+  },
+  unary_double: {
+    tape: '111', init: 'q0', accept: 'accept', reject: 'reject', blank: '_',
+    trans: `# Duplicar cadena unaria: 111 → 111_111
+# Marca cada 1, lo copia al lado derecho del separador
+q0 1 -> q1 X R
+q0 _ -> q6 _ L
+q0 Y -> q0 Y R
+q1 1 -> q1 1 R
+q1 Y -> q1 Y R
+q1 _ -> q2 _ R
+q2 Y -> q2 Y R
+q2 _ -> q3 1 L
+q3 1 -> q3 1 L
+q3 Y -> q3 Y L
+q3 _ -> q4 _ L
+q4 1 -> q4 1 L
+q4 X -> q0 Y R
+q6 Y -> q6 Y L
+q6 _ -> accept _ S`
+  }
+};
+
+function loadExample(key) {
+  if (!key || !EXAMPLES[key]) return;
+  const ex = EXAMPLES[key];
+  document.getElementById('f-tape').value   = ex.tape;
+  document.getElementById('f-init').value   = ex.init;
+  document.getElementById('f-accept').value = ex.accept;
+  document.getElementById('f-reject').value = ex.reject;
+  document.getElementById('f-blank').value  = ex.blank;
+  document.getElementById('f-trans').value  = ex.trans;
+  loadMachine();
+}
+
+/* ══════════════════════════════════════════════
+   INIT
+══════════════════════════════════════════════ */
+updateSpeed();
+loadMachine();
+</script>
+</body>
+</html>
