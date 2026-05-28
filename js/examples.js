@@ -87,6 +87,6 @@ function loadExample(key) {
   document.getElementById('f-accept').value = ex.accept;
   document.getElementById('f-reject').value = ex.reject;
   document.getElementById('f-blank').value  = ex.blank;
-  document.getElementById('f-trans').value  = ex.trans;
+  setTransFromText(ex.trans);
   loadMachine();
 }

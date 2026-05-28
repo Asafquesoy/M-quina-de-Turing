@@ -43,7 +43,7 @@ function parseTransitions(text) {
    LOAD / RESET
 ══════════════════════════════════════════════ */
 function loadMachine() {
-  transitions = parseTransitions(document.getElementById('f-trans').value);
+  transitions = readTransFromTable();
   initState   = document.getElementById('f-init').value.trim() || 'q0';
   blankSym    = document.getElementById('f-blank').value.trim() || '_';
   acceptSet   = new Set(document.getElementById('f-accept').value.split(',').map(s=>s.trim()).filter(Boolean));
@@ -54,7 +54,7 @@ function loadMachine() {
   resetMachine();
   renderTransTable();
   logClear();
-  addLog(`✓ Máquina cargada · ${Object.keys(transitions).length} transiciones · Estado inicial: ${initState}`, 'info');
+  addLog(`Máquina cargada · ${Object.keys(transitions).length} transiciones · Estado inicial: ${initState}`, 'info');
 }
 
 function resetMachine() {
@@ -69,7 +69,7 @@ function resetMachine() {
   closeOverlay();
   updateStatus();
   renderTape();
-  document.getElementById('btn-run').textContent = '▶ Ejecutar';
+  document.getElementById('btn-run').textContent = 'Ejecutar';
   document.getElementById('btn-run').className   = 'btn btn-primary';
 }
 
@@ -86,7 +86,7 @@ function step() {
 
   if (stepCount >= MAX_STEPS) {
     halted = true;
-    addLog(`⚠ Límite de ${MAX_STEPS} pasos alcanzado. La máquina puede no terminar.`, 'info');
+    addLog(`Límite de ${MAX_STEPS} pasos alcanzado. La máquina puede no terminar.`, 'info');
     stopRun();
     updateStatus();
     return false;
@@ -105,7 +105,7 @@ function step() {
   if (!t) {
     halted   = true;
     accepted = false;
-    addLog(`✗ Sin transición para (${curState}, "${sym}") → RECHAZADA`, 'fail');
+    addLog(`Sin transición para (${curState}, "${sym}") — rechazada`, 'fail');
     showResult(false);
     stopRun();
     updateStatus();
@@ -136,7 +136,7 @@ function step() {
   renderTape();
 
   if (halted) {
-    addLog(accepted ? '🎉 CADENA ACEPTADA' : '✗ CADENA RECHAZADA', accepted ? 'ok' : 'fail');
+    addLog(accepted ? 'Cadena aceptada' : 'Cadena rechazada', accepted ? 'ok' : 'fail');
     setTimeout(() => showResult(accepted), 350);
     stopRun();
   }
@@ -155,7 +155,7 @@ function toggleRun() {
 
 function startRun() {
   running = true;
-  document.getElementById('btn-run').textContent = '⏸ Pausar';
+  document.getElementById('btn-run').textContent = 'Pausar';
   document.getElementById('btn-run').className   = 'btn btn-neutral';
   runTimer = setInterval(() => { if (!step() || halted) stopRun(); }, stepDelay);
 }
@@ -164,10 +164,10 @@ function stopRun() {
   running = false;
   if (runTimer) { clearInterval(runTimer); runTimer = null; }
   if (!halted) {
-    document.getElementById('btn-run').textContent = '▶ Ejecutar';
+    document.getElementById('btn-run').textContent = 'Ejecutar';
     document.getElementById('btn-run').className   = 'btn btn-primary';
   } else {
-    document.getElementById('btn-run').textContent = '↺ Ejecutar de nuevo';
+    document.getElementById('btn-run').textContent = 'Ejecutar de nuevo';
     document.getElementById('btn-run').className   = 'btn btn-neutral';
   }
 }
@@ -177,4 +177,51 @@ function updateSpeed() {
   stepDelay = Math.round(1400 / v);
   document.getElementById('speed-label').textContent = stepDelay + 'ms';
   if (running) { stopRun(); startRun(); }
+}
+
+/* ══════════════════════════════════════════════
+   IMPORT / EXPORT
+══════════════════════════════════════════════ */
+function exportConfig() {
+  const config = {
+    tape:   document.getElementById('f-tape').value,
+    init:   document.getElementById('f-init').value,
+    blank:  document.getElementById('f-blank').value,
+    accept: document.getElementById('f-accept').value,
+    reject: document.getElementById('f-reject').value,
+    trans:  getTransText()
+  };
+  const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'turing-machine.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importConfig() {
+  document.getElementById('import-file').click();
+}
+
+function handleImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const config = JSON.parse(e.target.result);
+      if (config.tape   !== undefined) document.getElementById('f-tape').value   = config.tape;
+      if (config.init   !== undefined) document.getElementById('f-init').value   = config.init;
+      if (config.blank  !== undefined) document.getElementById('f-blank').value  = config.blank;
+      if (config.accept !== undefined) document.getElementById('f-accept').value = config.accept;
+      if (config.reject !== undefined) document.getElementById('f-reject').value = config.reject;
+      if (config.trans  !== undefined) setTransFromText(config.trans);
+      loadMachine();
+    } catch {
+      alert('Archivo inválido. Se esperaba un JSON de configuración.');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
 }
