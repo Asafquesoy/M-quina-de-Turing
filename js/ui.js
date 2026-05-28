@@ -153,6 +153,85 @@ function closeOverlay() {
 }
 
 /* ══════════════════════════════════════════════
+   BATCH RESULTS
+══════════════════════════════════════════════ */
+function renderBatchResults(results) {
+  const el          = document.getElementById('batch-results');
+  const TRACE_LIMIT = 300;
+  el.innerHTML = '';
+
+  for (const r of results) {
+    const cls = r.limitReached ? 'warn' : (r.accepted ? 'ok' : 'fail');
+    const tag = r.limitReached ? 'Límite alcanzado' : (r.accepted ? 'Aceptada' : 'Rechazada');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'batch-result ' + cls;
+
+    // Summary row
+    const row = document.createElement('div');
+    row.className = 'batch-result-row';
+    row.innerHTML =
+      `<span class="batch-sym">${r.w || '(vacía)'}</span>` +
+      `<span class="batch-tag">${tag}</span>` +
+      `<span class="batch-steps">${r.steps} paso${r.steps !== 1 ? 's' : ''}</span>`;
+    wrap.appendChild(row);
+
+    // Expandable trace
+    if (r.trace && r.trace.length) {
+      const details = document.createElement('details');
+      details.className = 'batch-trace';
+
+      const summary = document.createElement('summary');
+      summary.textContent = `Ver procedimiento (${r.steps} paso${r.steps !== 1 ? 's' : ''})`;
+      details.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'batch-trace-body';
+
+      const table = document.createElement('table');
+      table.className = 'batch-trace-table';
+      table.innerHTML =
+        `<thead><tr>` +
+        `<th>#</th><th>Estado</th><th>Lee</th><th>Escribe</th><th>Dir</th><th>Nuevo estado</th>` +
+        `</tr></thead>`;
+
+      const tbody = document.createElement('tbody');
+      const shown = r.trace.slice(0, TRACE_LIMIT);
+
+      for (const s of shown) {
+        const tr = document.createElement('tr');
+        if (s.halt) {
+          const hcls = s.accepted ? 'trace-ok' : 'trace-fail';
+          tr.className = hcls;
+          tr.innerHTML =
+            `<td>${s.step}</td><td>${s.state}</td><td>"${s.sym}"</td>` +
+            `<td colspan="3" class="trace-halt-msg">${s.accepted ? '✓ Aceptada — estado final' : '✗ Sin transición — rechazada'}</td>`;
+        } else {
+          const dirCls = s.dir === 'R' ? 'dir-r' : s.dir === 'L' ? 'dir-l' : 'dir-s';
+          tr.innerHTML =
+            `<td>${s.step}</td><td>${s.state}</td><td>"${s.sym}"</td>` +
+            `<td>"${s.write}"</td><td class="${dirCls}">${s.dir}</td><td>${s.next}</td>`;
+        }
+        tbody.appendChild(tr);
+      }
+
+      if (r.trace.length > TRACE_LIMIT) {
+        const more = document.createElement('tr');
+        more.innerHTML = `<td colspan="6" class="batch-trace-limit">… y ${r.trace.length - TRACE_LIMIT} pasos más</td>`;
+        tbody.appendChild(more);
+      }
+
+      table.appendChild(tbody);
+      body.appendChild(table);
+      details.appendChild(body);
+      wrap.appendChild(details);
+    }
+
+    el.appendChild(wrap);
+  }
+}
+
+/* ══════════════════════════════════════════════
    TRANSITION INPUT TABLE
 ══════════════════════════════════════════════ */
 function updateDirColor(inp) {

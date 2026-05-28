@@ -15,9 +15,10 @@ let blankSym    = '_';
 let initTapeStr = '';
 let lastWrite   = -1;
 
-let running     = false;
-let runTimer    = null;
-let stepDelay   = 500;
+let running          = false;
+let runTimer         = null;
+let stepDelay        = 500;
+let acceptByFinalState = false;
 
 const MAX_STEPS = 15000;
 const VISIBLE   = 15;   // cells shown in viewport
@@ -47,7 +48,8 @@ function loadMachine() {
   initState   = document.getElementById('f-init').value.trim() || 'q0';
   blankSym    = document.getElementById('f-blank').value.trim() || '_';
   acceptSet   = new Set(document.getElementById('f-accept').value.split(',').map(s=>s.trim()).filter(Boolean));
-  rejectSet   = new Set(document.getElementById('f-reject').value.split(',').map(s=>s.trim()).filter(Boolean));
+  rejectSet        = new Set(document.getElementById('f-reject').value.split(',').map(s=>s.trim()).filter(Boolean));
+  acceptByFinalState = document.getElementById('f-accept-mode').checked;
   initTapeStr = document.getElementById('f-tape').value;
 
   stopRun();
@@ -104,9 +106,13 @@ function step() {
 
   if (!t) {
     halted   = true;
-    accepted = false;
-    addLog(`Sin transición para (${curState}, "${sym}") — rechazada`, 'fail');
-    showResult(false);
+    accepted = acceptByFinalState && acceptSet.has(curState);
+    if (accepted) {
+      addLog(`Cadena terminada en estado "${curState}" — aceptada`, 'ok');
+    } else {
+      addLog(`Sin transición para (${curState}, "${sym}") — rechazada`, 'fail');
+    }
+    showResult(accepted);
     stopRun();
     updateStatus();
     return false;
@@ -129,8 +135,10 @@ function step() {
   curState  = t.next;
   stepCount++;
 
-  if (acceptSet.has(curState))      { halted = true; accepted = true; }
-  else if (rejectSet.has(curState)) { halted = true; accepted = false; }
+  if (!acceptByFinalState) {
+    if (acceptSet.has(curState))      { halted = true; accepted = true; }
+    else if (rejectSet.has(curState)) { halted = true; accepted = false; }
+  }
 
   updateStatus();
   renderTape();
@@ -182,6 +190,96 @@ function updateSpeed() {
 /* ══════════════════════════════════════════════
    IMPORT / EXPORT
 ══════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════
+   BATCH EVALUATION
+══════════════════════════════════════════════ */
+function runSilent(tapeStr) {
+  let t     = tapeStr.length ? tapeStr.split('') : [blankSym];
+  let pos   = 0;
+  let state = initState;
+  let steps = 0;
+  let ok    = false;
+  const trace = [];
+
+  while (steps < MAX_STEPS) {
+    while (pos >= t.length) t.push(blankSym);
+    while (pos < 0)        { t.unshift(blankSym); pos = 0; }
+
+    const sym = t[pos] || blankSym;
+    const tr  = transitions[state + ',' + sym];
+
+    if (!tr) {
+      ok = acceptByFinalState && acceptSet.has(state);
+      trace.push({ step: steps + 1, state, sym, next: null, write: null, dir: null, halt: true, accepted: ok });
+      break;
+    }
+
+    trace.push({ step: steps + 1, state, sym, next: tr.next, write: tr.write, dir: tr.dir });
+
+    t[pos] = tr.write;
+    if      (tr.dir === 'R') pos++;
+    else if (tr.dir === 'L') pos--;
+
+    while (pos >= t.length) t.push(blankSym);
+    while (pos < 0)        { t.unshift(blankSym); pos = 0; }
+
+    state = tr.next;
+    steps++;
+
+    if (!acceptByFinalState) {
+      if (acceptSet.has(state)) { ok = true;  break; }
+      if (rejectSet.has(state)) { ok = false; break; }
+    }
+  }
+
+  return { accepted: ok, steps, limitReached: steps >= MAX_STEPS, trace };
+}
+
+function runBatch() {
+  if (!initState) loadMachine();
+  const lines   = document.getElementById('batch-input').value
+    .split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  if (!lines.length) return;
+  const results = lines.map(w => ({ w, ...runSilent(w) }));
+  renderBatchResults(results);
+}
+
+function clearConfig() {
+  document.getElementById('f-tape').value   = '';
+  document.getElementById('f-init').value   = '';
+  document.getElementById('f-blank').value  = '_';
+  document.getElementById('f-accept').value = '';
+  document.getElementById('f-reject').value      = '';
+  document.getElementById('f-accept-mode').checked = false;
+  setTransFromText('');
+
+  transitions        = {};
+  initState          = '';
+  blankSym           = '_';
+  initTapeStr        = '';
+  acceptSet          = new Set();
+  rejectSet          = new Set();
+  acceptByFinalState = false;
+
+  stopRun();
+  tape      = [blankSym];
+  headPos   = 0;
+  curState  = '';
+  halted    = false;
+  accepted  = false;
+  stepCount = 0;
+  lastWrite = -1;
+
+  closeOverlay();
+  updateStatus();
+  renderTape();
+  renderTransTable();
+  logClear();
+  addLog('Configuración limpiada.', 'info');
+  document.getElementById('btn-run').textContent = 'Ejecutar';
+  document.getElementById('btn-run').className   = 'btn btn-primary';
+}
+
 function exportConfig() {
   const config = {
     tape:   document.getElementById('f-tape').value,
@@ -189,7 +287,8 @@ function exportConfig() {
     blank:  document.getElementById('f-blank').value,
     accept: document.getElementById('f-accept').value,
     reject: document.getElementById('f-reject').value,
-    trans:  getTransText()
+    trans:      getTransText(),
+    acceptMode: document.getElementById('f-accept-mode').checked
   };
   const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
   const url  = URL.createObjectURL(blob);
@@ -216,7 +315,8 @@ function handleImport(input) {
       if (config.blank  !== undefined) document.getElementById('f-blank').value  = config.blank;
       if (config.accept !== undefined) document.getElementById('f-accept').value = config.accept;
       if (config.reject !== undefined) document.getElementById('f-reject').value = config.reject;
-      if (config.trans  !== undefined) setTransFromText(config.trans);
+      if (config.trans      !== undefined) setTransFromText(config.trans);
+      if (config.acceptMode !== undefined) document.getElementById('f-accept-mode').checked = config.acceptMode;
       loadMachine();
     } catch {
       alert('Archivo inválido. Se esperaba un JSON de configuración.');

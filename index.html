@@ -119,6 +119,11 @@
         </div>
       </div>
 
+      <label class="accept-mode-label">
+        <input type="checkbox" id="f-accept-mode">
+        <span>Aceptar si queda en estado final al terminar la cinta</span>
+      </label>
+
       <div class="form-divider"></div>
 
       <!-- Transitions input table -->
@@ -153,6 +158,7 @@
         <button class="btn btn-neutral" onclick="exportConfig()">↓ Exportar</button>
         <button class="btn btn-neutral" onclick="importConfig()">↑ Importar</button>
       </div>
+      <button class="btn btn-danger btn-clear" onclick="clearConfig()">Limpiar configuración</button>
       <input type="file" id="import-file" accept=".json" style="display:none" onchange="handleImport(this)">
     </div>
 
@@ -188,6 +194,24 @@
 
     </div>
   </div><!-- /main-grid -->
+
+  <!-- Batch evaluator -->
+  <div class="card batch-card">
+    <div class="card-title">Evaluar múltiples entradas</div>
+    <div class="batch-row">
+      <div class="field">
+        <label>Entradas (una por línea)</label>
+        <textarea id="batch-input" placeholder="y0y0&#10;#ya0&#10;000111" rows="5" spellcheck="false"></textarea>
+      </div>
+      <div class="batch-results-col">
+        <div class="batch-results-label">Resultados</div>
+        <div id="batch-results" class="batch-results">
+          <div class="batch-empty">Presiona "Evaluar todas" para ver los resultados</div>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="runBatch()">Evaluar todas</button>
+  </div>
 
 </div><!-- /page -->
 

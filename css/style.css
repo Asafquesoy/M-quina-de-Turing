@@ -389,6 +389,27 @@ header p {
   margin-top: 8px;
 }
 
+.btn-clear { width: 100%; margin-top: 8px; }
+
+.accept-mode-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: .72rem;
+  color: var(--text-2);
+  cursor: pointer;
+  margin-bottom: 10px;
+  user-select: none;
+}
+
+.accept-mode-label input[type=checkbox] {
+  accent-color: var(--accent-3);
+  width: 13px;
+  height: 13px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 .speed-group {
   display: flex;
   align-items: center;
@@ -613,6 +634,142 @@ input[type=range]::-webkit-slider-thumb {
 ::-webkit-scrollbar { width: 5px; }
 ::-webkit-scrollbar-track { background: var(--surface); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── Batch evaluator ── */
+.batch-card { margin-top: 10px; }
+
+.batch-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: 10px;
+  align-items: start;
+}
+
+@media (max-width: 560px) { .batch-row { grid-template-columns: 1fr; } }
+
+.batch-results-label {
+  font-size: .71rem;
+  color: var(--text-2);
+  margin-bottom: 6px;
+  font-weight: 500;
+  letter-spacing: .25px;
+}
+
+.batch-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 170px;
+  overflow-y: auto;
+}
+
+.batch-results::-webkit-scrollbar { width: 3px; }
+.batch-results::-webkit-scrollbar-track { background: var(--surface); }
+.batch-results::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.batch-empty {
+  font-size: .75rem;
+  color: var(--muted);
+  font-family: 'JetBrains Mono', monospace;
+  padding: 8px 0;
+}
+
+.batch-result {
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .78rem;
+  border-left: 3px solid transparent;
+}
+
+.batch-result.ok   { background: var(--ok-bg);   border-color: var(--ok);   color: var(--ok); }
+.batch-result.fail { background: var(--fail-bg); border-color: var(--fail); color: var(--fail); }
+.batch-result.warn { background: rgba(253,230,138,.07); border-color: var(--warn); color: var(--warn); }
+
+.batch-result-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+}
+
+.batch-sym   { font-weight: 700; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-tag   { font-size: .7rem; opacity: .85; white-space: nowrap; }
+.batch-steps { font-size: .68rem; opacity: .55; white-space: nowrap; margin-left: 4px; }
+
+/* Trace (expandable) */
+.batch-trace { padding: 0 10px 6px; }
+
+.batch-trace summary {
+  font-size: .67rem;
+  color: currentColor;
+  opacity: .6;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  padding: 2px 0 4px;
+  transition: opacity .15s;
+}
+
+.batch-trace summary:hover { opacity: 1; }
+.batch-trace summary::-webkit-details-marker { display: none; }
+.batch-trace summary::before { content: '▶ '; font-size: .6rem; }
+.batch-trace[open] summary::before { content: '▼ '; }
+
+.batch-trace-body {
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,.06);
+  background: var(--bg);
+}
+
+.batch-trace-body::-webkit-scrollbar { width: 3px; }
+.batch-trace-body::-webkit-scrollbar-track { background: transparent; }
+.batch-trace-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.batch-trace-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: .71rem;
+}
+
+.batch-trace-table th {
+  background: var(--surface);
+  padding: 4px 8px;
+  text-align: center;
+  font-size: .58rem;
+  text-transform: uppercase;
+  letter-spacing: .8px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  font-weight: 600;
+}
+
+.batch-trace-table td {
+  padding: 3px 8px;
+  text-align: center;
+  color: var(--text-2);
+  border-bottom: 1px solid rgba(255,255,255,.02);
+}
+
+.batch-trace-table tbody tr:last-child td { border-bottom: none; }
+
+.batch-trace-table tr.trace-ok  td { color: var(--ok);   background: var(--ok-bg); }
+.batch-trace-table tr.trace-fail td { color: var(--fail); background: var(--fail-bg); }
+
+.trace-halt-msg { font-weight: 600; }
+
+.batch-trace-limit {
+  font-size: .65rem;
+  color: var(--muted);
+  text-align: center;
+  padding: 5px;
+  font-style: italic;
+}
 
 /* ── Transition input table (editable) ── */
 .trans-input-wrap {
