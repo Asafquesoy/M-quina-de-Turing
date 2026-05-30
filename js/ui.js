@@ -342,6 +342,249 @@ function readTransFromTable() {
   return out;
 }
 
+/* ══════════════════════════════════════════════
+   QUICK SETUP (grid-style editor)
+══════════════════════════════════════════════ */
+function generateGrid(values = {}) {
+  const states  = document.getElementById('qs-states').value.split(',').map(s => s.trim()).filter(Boolean);
+  const symbols = document.getElementById('qs-symbols').value.split(',').map(s => s.trim()).filter(Boolean);
+
+  if (!states.length || !symbols.length) {
+    alert('Escribe al menos un estado y un símbolo antes de generar la cuadrícula.');
+    return;
+  }
+
+  const table = document.getElementById('qs-grid');
+  table.innerHTML = '';
+
+  // Header
+  const thead  = document.createElement('thead');
+  const hrow   = document.createElement('tr');
+  const corner = document.createElement('th');
+  corner.className   = 'qs-corner';
+  corner.textContent = 'Q \\ σ';
+  hrow.appendChild(corner);
+  for (const sym of symbols) {
+    const th = document.createElement('th');
+    th.textContent = sym;
+    hrow.appendChild(th);
+  }
+  thead.appendChild(hrow);
+  table.appendChild(thead);
+
+  // Rows
+  const tbody = document.createElement('tbody');
+  for (const state of states) {
+    const tr  = document.createElement('tr');
+    const tdL = document.createElement('td');
+    tdL.className   = 'qs-state-label';
+    tdL.textContent = state;
+    tr.appendChild(tdL);
+
+    for (const sym of symbols) {
+      const td  = document.createElement('td');
+      const inp = document.createElement('input');
+      inp.type          = 'text';
+      inp.placeholder   = 'q? ? R';
+      inp.autocomplete  = 'off';
+      inp.spellcheck    = false;
+      inp.dataset.state = state;
+      inp.dataset.sym   = sym;
+      inp.addEventListener('input', () => validateCell(inp));
+
+      const saved = values[`${state},${sym}`];
+      if (saved) { inp.value = saved; validateCell(inp); }
+
+      td.appendChild(inp);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+
+  document.getElementById('qs-grid-section').style.display = '';
+  document.getElementById('qs-run-section').style.display  = '';
+  document.getElementById('qs-grid-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function exportQuickSetup() {
+  const config = {
+    states:  document.getElementById('qs-states').value,
+    symbols: document.getElementById('qs-symbols').value,
+    init:    document.getElementById('qs-init').value,
+    final:   document.getElementById('qs-final').value,
+    blank:   document.getElementById('qs-blank').value,
+    words:   document.getElementById('qs-words').value,
+    grid:    {}
+  };
+  for (const inp of document.querySelectorAll('#qs-grid tbody input')) {
+    if (inp.value.trim()) config.grid[`${inp.dataset.state},${inp.dataset.sym}`] = inp.value.trim();
+  }
+  const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'mt-rapida.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importQuickSetup() {
+  document.getElementById('qs-import-file').click();
+}
+
+function handleQuickImport(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const c = JSON.parse(e.target.result);
+      if (c.states  != null) document.getElementById('qs-states').value  = c.states;
+      if (c.symbols != null) document.getElementById('qs-symbols').value = c.symbols;
+      if (c.init    != null) document.getElementById('qs-init').value    = c.init;
+      if (c.final   != null) document.getElementById('qs-final').value   = c.final;
+      if (c.blank   != null) document.getElementById('qs-blank').value   = c.blank;
+      if (c.words   != null) document.getElementById('qs-words').value   = c.words;
+      generateGrid(c.grid || {});
+    } catch {
+      alert('Archivo inválido. Se esperaba un JSON exportado desde esta sección.');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+function validateCell(inp) {
+  const parts = inp.value.trim().split(/\s+/);
+  inp.classList.remove('qs-cell-ok', 'qs-cell-err');
+  if (!inp.value.trim()) return;
+  if (parts.length === 3 && /^[LRSlrs]$/.test(parts[2])) {
+    inp.classList.add('qs-cell-ok');
+  } else {
+    inp.classList.add('qs-cell-err');
+  }
+}
+
+function quickLoadAndEval() {
+  const lines = [];
+  let error   = false;
+
+  for (const inp of document.querySelectorAll('#qs-grid tbody input')) {
+    const val   = inp.value.trim();
+    const state = inp.dataset.state;
+    const sym   = inp.dataset.sym;
+    if (!val) continue;
+
+    const parts = val.split(/\s+/);
+    if (parts.length !== 3 || !/^[LRSlrs]$/.test(parts[2])) {
+      inp.classList.add('qs-cell-err');
+      inp.focus();
+      error = true;
+      break;
+    }
+    const [next, write, dir] = parts;
+    lines.push(`${state} ${sym} -> ${next} ${write} ${dir.toUpperCase()}`);
+  }
+
+  if (error) {
+    alert('Celda con error marcada en rojo.\nFormato correcto: nuevo_estado símbolo_escrito dirección\nEjemplo: q1 a R');
+    return;
+  }
+  if (!lines.length) {
+    alert('La cuadrícula está vacía. Completa al menos una transición.');
+    return;
+  }
+
+  const init  = document.getElementById('qs-init').value.trim()  || 'q0';
+  const final = document.getElementById('qs-final').value.trim() || '';
+  const blank = document.getElementById('qs-blank').value.trim() || '_';
+  const words = document.getElementById('qs-words').value.trim();
+
+  // Populate main form
+  document.getElementById('f-init').value   = init;
+  document.getElementById('f-accept').value = final;
+  document.getElementById('f-reject').value = '';
+  document.getElementById('f-blank').value  = blank;
+  document.getElementById('f-accept-mode').checked = true;
+  document.getElementById('f-tape').value   = words.split('\n')[0]?.trim() || '';
+
+  setTransFromText(lines.join('\n'));
+  loadMachine();
+
+  // Run batch if words given
+  if (words) {
+    document.getElementById('batch-input').value = words;
+    runBatch();
+    document.querySelector('.batch-card').scrollIntoView({ behavior: 'smooth' });
+  }
+}
+
+/* Navegación con flechas dentro de la cuadrícula rápida */
+document.addEventListener('keydown', function (e) {
+  const inp = e.target;
+  if (!inp.matches || !inp.matches('#qs-grid input')) return;
+
+  const rows    = Array.from(document.querySelectorAll('#qs-grid tbody tr'));
+  const row     = inp.closest('tr');
+  const rowIdx  = rows.indexOf(row);
+  const rowInps = Array.from(row.querySelectorAll('input'));
+  const colIdx  = rowInps.indexOf(inp);
+
+  function focusGrid(ri, ci) {
+    const r = rows[ri];
+    if (!r) return;
+    const ins = r.querySelectorAll('input');
+    const t   = ins[Math.min(ci, ins.length - 1)];
+    if (t) t.focus();
+  }
+
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    focusGrid(rowIdx - 1, colIdx);
+
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    focusGrid(rowIdx + 1, colIdx);
+
+  } else if (e.key === 'ArrowLeft') {
+    if (inp.selectionStart === 0 && inp.selectionEnd === 0) {
+      e.preventDefault();
+      if (colIdx > 0) rowInps[colIdx - 1].focus();
+      else if (rowIdx > 0) {
+        const prev = rows[rowIdx - 1].querySelectorAll('input');
+        prev[prev.length - 1].focus();
+      }
+    }
+
+  } else if (e.key === 'ArrowRight') {
+    if (inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length) {
+      e.preventDefault();
+      if (colIdx < rowInps.length - 1) rowInps[colIdx + 1].focus();
+      else if (rowIdx < rows.length - 1)
+        rows[rowIdx + 1].querySelectorAll('input')[0].focus();
+    }
+
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    if (colIdx < rowInps.length - 1) rowInps[colIdx + 1].focus();
+    else if (rowIdx < rows.length - 1) rows[rowIdx + 1].querySelectorAll('input')[0].focus();
+
+  } else if (e.key === 'Tab') {
+    e.preventDefault();
+    if (!e.shiftKey) {
+      if (colIdx < rowInps.length - 1) rowInps[colIdx + 1].focus();
+      else if (rowIdx < rows.length - 1) rows[rowIdx + 1].querySelectorAll('input')[0].focus();
+    } else {
+      if (colIdx > 0) rowInps[colIdx - 1].focus();
+      else if (rowIdx > 0) {
+        const prev = rows[rowIdx - 1].querySelectorAll('input');
+        prev[prev.length - 1].focus();
+      }
+    }
+  }
+});
+
 /* Navegación con flechas dentro de la tabla de transiciones */
 document.addEventListener('keydown', function (e) {
   const inp = e.target;

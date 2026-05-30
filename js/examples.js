@@ -57,6 +57,28 @@ q5 X -> q5 X L
 q5 _ -> q0 _ R`
   },
 
+  tarea_mt: {
+    tape: 'YaYa', init: 'q0', accept: 'q1,q2,q3', reject: '', blank: '_', acceptMode: true,
+    trans: `# MT de la imagen - alfabeto {#, a, 0, Y}  (0 = símbolo Ø)
+# Estados finales (aceptación): q1, q2, q3
+q0 # -> q1 a R
+q0 a -> q0 0 L
+q0 0 -> q3 Y R
+q0 Y -> q2 # R
+q1 # -> q2 0 L
+q1 a -> q1 a R
+q1 0 -> q1 a L
+q1 Y -> q0 a L
+q2 # -> q0 # R
+q2 a -> q3 0 L
+q2 0 -> q3 0 R
+q2 Y -> q1 0 R
+q3 # -> q3 Y R
+q3 a -> q3 # R
+q3 0 -> q0 # L
+q3 Y -> q3 Y R`
+  },
+
   unary_double: {
     tape: '111', init: 'q0', accept: 'accept', reject: 'reject', blank: '_',
     trans: `# Duplicar cadena unaria: 111 → 111_111
@@ -87,6 +109,7 @@ function loadExample(key) {
   document.getElementById('f-accept').value = ex.accept;
   document.getElementById('f-reject').value = ex.reject;
   document.getElementById('f-blank').value  = ex.blank;
+  document.getElementById('f-accept-mode').checked = !!ex.acceptMode;
   setTransFromText(ex.trans);
   loadMachine();
 }

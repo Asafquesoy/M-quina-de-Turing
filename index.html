@@ -67,6 +67,66 @@
     </div>
   </div>
 
+  <!-- Quick setup -->
+  <div class="card quick-setup-card">
+    <div class="card-title">Configuración rápida desde tabla</div>
+
+    <!-- Step 1 -->
+    <div class="qs-step">
+      <div class="qs-step-label">1 · Define la máquina</div>
+      <div class="fields-row">
+        <div class="field">
+          <label>Estados (separados por coma)</label>
+          <input type="text" id="qs-states" placeholder="q0, q1, q2, q3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Símbolos del alfabeto</label>
+          <input type="text" id="qs-symbols" placeholder="#, a, 0, Y" autocomplete="off">
+        </div>
+      </div>
+      <div class="fields-row fields-row-3">
+        <div class="field">
+          <label>Estado inicial</label>
+          <input type="text" id="qs-init" placeholder="q0" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Estados finales (qF)</label>
+          <input type="text" id="qs-final" placeholder="q1, q2, q3" autocomplete="off">
+        </div>
+        <div class="field">
+          <label>Símbolo vacío</label>
+          <input type="text" id="qs-blank" value="_" maxlength="2" autocomplete="off">
+        </div>
+      </div>
+      <div class="qs-actions-row">
+        <button class="btn btn-neutral qs-gen-btn" onclick="generateGrid()">Generar cuadrícula →</button>
+        <div class="qs-io-row">
+          <button class="btn btn-neutral" onclick="exportQuickSetup()">↓ Exportar</button>
+          <button class="btn btn-neutral" onclick="importQuickSetup()">↑ Importar</button>
+        </div>
+      </div>
+      <input type="file" id="qs-import-file" accept=".json" style="display:none" onchange="handleQuickImport(this)">
+    </div>
+
+    <!-- Step 2: grid -->
+    <div class="qs-step" id="qs-grid-section" style="display:none">
+      <div class="qs-step-label">
+        2 · Completa las transiciones
+        <span class="qs-hint">— escribe en cada celda: <code>nuevo_estado símbolo_escrito dirección</code>  (ej: <code>q1 a R</code>)</span>
+      </div>
+      <div class="qs-grid-wrap">
+        <table class="qs-grid" id="qs-grid"></table>
+      </div>
+    </div>
+
+    <!-- Step 3: words + run -->
+    <div class="qs-step" id="qs-run-section" style="display:none">
+      <div class="qs-step-label">3 · Palabras a evaluar <span class="qs-hint">— una por línea</span></div>
+      <textarea id="qs-words" placeholder="Y0Y0&#10;#Ya0&#10;YaYa&#10;YaY0&#10;Y#aY" spellcheck="false"></textarea>
+      <button class="btn btn-success" onclick="quickLoadAndEval()">Cargar y evaluar todas</button>
+    </div>
+  </div>
+
   <!-- Definition + Log/Transitions -->
   <div class="main-grid">
 
@@ -79,6 +139,7 @@
         <label>Ejemplo predefinido</label>
         <select onchange="loadExample(this.value)">
           <option value="">— Seleccionar —</option>
+          <option value="tarea_mt">MT Tarea — {#, a, Ø, Y}, qF={q1,q2,q3}</option>
           <option value="increment">Incrementar binario  (1011 → 1100)</option>
           <option value="even_zeros">Par de ceros</option>
           <option value="palindrome">Palindromo sobre {a, b}</option>
